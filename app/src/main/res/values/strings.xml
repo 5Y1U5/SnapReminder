@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SnapReminder</string>
+
+    <!-- 日付タブ -->
+    <string name="today">今日</string>
+    <string name="tomorrow">明日</string>
+    <string name="day_after">明後日</string>
+
+    <!-- 入力 -->
+    <string name="reminder_hint">リマインドする内容を入力</string>
+    <string name="create_reminder">リマインダーを設定</string>
+
+    <!-- リスト -->
+    <string name="upcoming_reminders">予定のリマインダー</string>
+    <string name="no_reminders">リマインダーはありません</string>
+
+    <!-- アクション -->
+    <string name="delete">削除</string>
+    <string name="snooze">5分後</string>
+    <string name="dismiss">完了</string>
+    <string name="done">完了</string>
+
+    <!-- 通知 -->
+    <string name="notification_channel_name">リマインダー</string>
+    <string name="notification_channel_description">リマインダー通知</string>
+    <string name="reminder_alert">リマインダー</string>
+
+    <!-- エラー -->
+    <string name="error_past_time">過去の時刻は設定できません</string>
+    <string name="error_empty_title">内容を入力してください</string>
+
+    <!-- 時間選択 -->
+    <string name="select_time">時刻を選択</string>
+    <string name="hour">時</string>
+    <string name="minute">分</string>
+</resources>

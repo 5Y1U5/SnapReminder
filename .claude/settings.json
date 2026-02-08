@@ -1,0 +1,23 @@
+{
+  "project": {
+    "name": "SnapReminder",
+    "type": "android",
+    "language": "kotlin"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew *)",
+      "Bash(adb *)",
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep"
+    ]
+  },
+  "preferences": {
+    "planModeByDefault": true,
+    "autoCommit": false,
+    "testBeforeCommit": true
+  }
+}
