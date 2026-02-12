@@ -22,5 +22,7 @@ data class ReminderEntity(
     @ColumnInfo(name = "repeat_type", defaultValue = "NONE")
     val repeatType: String = "NONE",
     @ColumnInfo(name = "custom_repeat_config", defaultValue = "")
-    val customRepeatConfig: String = ""
+    val customRepeatConfig: String = "",
+    @ColumnInfo(name = "snooze_duration", defaultValue = "5")
+    val snoozeDuration: Int = 5
 )

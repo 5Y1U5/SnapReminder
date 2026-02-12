@@ -14,6 +14,16 @@
     <!-- Boot receiver for rescheduling alarms -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Wake lock for full screen notifications -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Vibration -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Foreground service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application
         android:name=".SnapReminderApp"
         android:allowBackup="true"
@@ -38,13 +48,28 @@
             android:name=".notification.FullScreenNotificationActivity"
             android:exported="false"
             android:showOnLockScreen="true"
+            android:showWhenLocked="true"
             android:turnScreenOn="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
             android:theme="@style/Theme.SnapReminder" />
 
         <!-- Alarm Receiver -->
         <receiver
             android:name=".notification.AlarmReceiver"
             android:exported="false" />
+
+        <!-- Alarm Service for full screen notifications -->
+        <service
+            android:name=".notification.AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="alarm" />
+        </service>
 
         <!-- Boot Receiver -->
         <receiver

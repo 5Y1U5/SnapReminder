@@ -1,7 +1,6 @@
 package com.snapreminder.domain.usecase
 
 import com.snapreminder.domain.model.CustomRepeatConfig
-import com.snapreminder.domain.model.QuickDate
 import com.snapreminder.domain.model.Reminder
 import com.snapreminder.domain.model.RepeatType
 import com.snapreminder.domain.repository.InputHistoryRepository
@@ -19,20 +18,13 @@ class CreateReminderUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         title: String,
-        date: QuickDate,
+        date: LocalDate,
         time: LocalTime,
-        customDate: LocalDate? = null,
         repeatType: RepeatType = RepeatType.NONE,
-        customRepeatConfig: CustomRepeatConfig? = null
+        customRepeatConfig: CustomRepeatConfig? = null,
+        snoozeDuration: Int = 5
     ): Result<Long> = runCatching {
-        require(title.isNotBlank()) { "Title cannot be empty" }
-
-        val actualDate = if (date == QuickDate.CUSTOM && customDate != null) {
-            customDate
-        } else {
-            date.toLocalDate()
-        }
-        val scheduledAt = LocalDateTime.of(actualDate, time)
+        val scheduledAt = LocalDateTime.of(date, time)
         require(scheduledAt.isAfter(LocalDateTime.now())) {
             "Scheduled time must be in the future"
         }
@@ -41,12 +33,16 @@ class CreateReminderUseCase @Inject constructor(
             title = title.trim(),
             scheduledAt = scheduledAt,
             repeatType = repeatType,
-            customRepeatConfig = customRepeatConfig
+            customRepeatConfig = customRepeatConfig,
+            snoozeDuration = snoozeDuration
         )
         val id = reminderRepository.insert(reminder)
 
-        alarmScheduler.schedule(id, scheduledAt, reminder.title)
-        historyRepository.recordUsage(reminder.title)
+        alarmScheduler.schedule(id, scheduledAt, reminder.title, snoozeDuration)
+
+        if (reminder.title.isNotBlank() && reminder.title != "リマインダー") {
+            historyRepository.recordUsage(reminder.title)
+        }
 
         id
     }

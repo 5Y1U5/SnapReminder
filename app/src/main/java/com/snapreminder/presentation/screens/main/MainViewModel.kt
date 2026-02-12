@@ -3,16 +3,13 @@ package com.snapreminder.presentation.screens.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snapreminder.domain.model.CustomRepeatConfig
-import com.snapreminder.domain.model.QuickDate
 import com.snapreminder.domain.model.Reminder
 import com.snapreminder.domain.model.RepeatType
 import com.snapreminder.domain.usecase.CreateReminderUseCase
 import com.snapreminder.domain.usecase.DeleteReminderUseCase
 import com.snapreminder.domain.usecase.GetRemindersUseCase
-import com.snapreminder.domain.usecase.GetSuggestionsUseCase
 import com.snapreminder.domain.usecase.UpdateReminderUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,14 +25,11 @@ class MainViewModel @Inject constructor(
     private val createReminderUseCase: CreateReminderUseCase,
     private val getRemindersUseCase: GetRemindersUseCase,
     private val deleteReminderUseCase: DeleteReminderUseCase,
-    private val getSuggestionsUseCase: GetSuggestionsUseCase,
     private val updateReminderUseCase: UpdateReminderUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
-
-    private var suggestionsJob: Job? = null
 
     init {
         loadReminders()
@@ -53,43 +47,43 @@ class MainViewModel @Inject constructor(
         when (action) {
             is MainAction.UpdateText -> updateText(action.text)
             is MainAction.SelectDate -> selectDate(action.date)
-            is MainAction.SelectCustomDate -> selectCustomDate(action.date)
             is MainAction.SelectTime -> selectTime(action.time)
+            is MainAction.SelectSnoozeDuration -> selectSnoozeDuration(action.minutes)
             is MainAction.SelectRepeatType -> selectRepeatType(action.repeatType)
             is MainAction.SetCustomRepeatConfig -> setCustomRepeatConfig(action.config)
             MainAction.ShowCustomRepeatDialog -> showCustomRepeatDialog()
             MainAction.HideCustomRepeatDialog -> hideCustomRepeatDialog()
-            is MainAction.SelectSuggestion -> selectSuggestion(action.text)
             MainAction.CreateReminder -> createReminder()
             is MainAction.DeleteReminder -> deleteReminder(action.id)
             MainAction.DismissError -> dismissError()
             MainAction.ShowDatePicker -> showDatePicker()
             MainAction.HideDatePicker -> hideDatePicker()
             is MainAction.OpenEditDialog -> openEditDialog(action.reminder)
-            is MainAction.SaveEditReminder -> saveEditReminder(action.title, action.scheduledAt, action.repeatType, action.customRepeatConfig)
+            is MainAction.SaveEditReminder -> saveEditReminder(
+                action.title,
+                action.scheduledAt,
+                action.repeatType,
+                action.customRepeatConfig,
+                action.snoozeDuration
+            )
             MainAction.CloseEditDialog -> closeEditDialog()
         }
     }
 
     private fun updateText(text: String) {
         _uiState.update { it.copy(reminderText = text) }
-        loadSuggestions(text)
     }
 
-    private fun selectDate(date: QuickDate) {
-        if (date == QuickDate.CUSTOM) {
-            _uiState.update { it.copy(selectedDate = date, showDatePicker = true) }
-        } else {
-            _uiState.update { it.copy(selectedDate = date, customDate = null) }
-        }
-    }
-
-    private fun selectCustomDate(date: LocalDate) {
-        _uiState.update { it.copy(customDate = date, showDatePicker = false) }
+    private fun selectDate(date: LocalDate) {
+        _uiState.update { it.copy(selectedDate = date, showDatePicker = false) }
     }
 
     private fun selectTime(time: LocalTime) {
         _uiState.update { it.copy(selectedTime = time) }
+    }
+
+    private fun selectSnoozeDuration(minutes: Int) {
+        _uiState.update { it.copy(snoozeDuration = minutes) }
     }
 
     private fun selectRepeatType(repeatType: RepeatType) {
@@ -116,16 +110,11 @@ class MainViewModel @Inject constructor(
 
     private fun hideCustomRepeatDialog() {
         val state = _uiState.value
-        // If no custom config was set, revert to NONE
         if (state.customRepeatConfig == null) {
             _uiState.update { it.copy(repeatType = RepeatType.NONE, showCustomRepeatDialog = false) }
         } else {
             _uiState.update { it.copy(showCustomRepeatDialog = false) }
         }
-    }
-
-    private fun selectSuggestion(text: String) {
-        _uiState.update { it.copy(reminderText = text, suggestions = emptyList()) }
     }
 
     private fun showDatePicker() {
@@ -144,22 +133,20 @@ class MainViewModel @Inject constructor(
         title: String,
         scheduledAt: LocalDateTime,
         repeatType: RepeatType,
-        customRepeatConfig: CustomRepeatConfig?
+        customRepeatConfig: CustomRepeatConfig?,
+        snoozeDuration: Int
     ) {
         val editingReminder = _uiState.value.editingReminder ?: return
 
-        if (title.isBlank()) {
-            _uiState.update { it.copy(error = "リマインダーを入力してください") }
-            return
-        }
-
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
+            val actualTitle = title.ifBlank { "リマインダー" }
             val updatedReminder = editingReminder.copy(
-                title = title,
+                title = actualTitle,
                 scheduledAt = scheduledAt,
                 repeatType = repeatType,
-                customRepeatConfig = customRepeatConfig
+                customRepeatConfig = customRepeatConfig,
+                snoozeDuration = snoozeDuration
             )
             updateReminderUseCase(updatedReminder).onSuccess {
                 _uiState.update {
@@ -180,44 +167,30 @@ class MainViewModel @Inject constructor(
         _uiState.update { it.copy(editingReminder = null) }
     }
 
-    private fun loadSuggestions(query: String) {
-        suggestionsJob?.cancel()
-        if (query.length < 2) {
-            _uiState.update { it.copy(suggestions = emptyList()) }
-            return
-        }
-        suggestionsJob = viewModelScope.launch {
-            getSuggestionsUseCase(query).collect { suggestions ->
-                _uiState.update { it.copy(suggestions = suggestions) }
-            }
-        }
-    }
-
     private fun createReminder() {
         val state = _uiState.value
-        if (state.reminderText.isBlank()) {
-            _uiState.update { it.copy(error = "リマインダーを入力してください") }
-            return
-        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
+
+            val actualTitle = state.reminderText.ifBlank { "リマインダー" }
+
             createReminderUseCase(
-                title = state.reminderText,
+                title = actualTitle,
                 date = state.selectedDate,
                 time = state.selectedTime,
-                customDate = state.customDate,
                 repeatType = state.repeatType,
-                customRepeatConfig = state.customRepeatConfig
+                customRepeatConfig = state.customRepeatConfig,
+                snoozeDuration = state.snoozeDuration
             ).onSuccess {
                 _uiState.update {
                     it.copy(
                         reminderText = "",
-                        selectedDate = QuickDate.TODAY,
-                        customDate = null,
+                        selectedDate = LocalDate.now(),
+                        selectedTime = LocalTime.now().plusMinutes(30).withSecond(0).withNano(0),
                         repeatType = RepeatType.NONE,
                         customRepeatConfig = null,
-                        suggestions = emptyList(),
+                        snoozeDuration = 5,
                         isLoading = false
                     )
                 }

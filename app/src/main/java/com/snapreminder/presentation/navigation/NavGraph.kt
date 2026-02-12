@@ -6,9 +6,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.snapreminder.presentation.screens.main.MainScreen
+import com.snapreminder.presentation.screens.settings.SettingsScreen
 
 object Routes {
     const val MAIN = "main"
+    const val SETTINGS = "settings"
 }
 
 @Composable
@@ -20,7 +22,14 @@ fun NavGraph(
         startDestination = Routes.MAIN
     ) {
         composable(Routes.MAIN) {
-            MainScreen()
+            MainScreen(
+                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) }
+            )
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

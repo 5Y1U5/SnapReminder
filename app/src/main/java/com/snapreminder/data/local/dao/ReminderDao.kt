@@ -17,8 +17,8 @@ interface ReminderDao {
     @Insert
     suspend fun insert(reminder: ReminderEntity): Long
 
-    @Query("UPDATE reminders SET title = :title, scheduled_at = :scheduledAt, repeat_type = :repeatType, custom_repeat_config = :customRepeatConfig WHERE id = :id")
-    suspend fun update(id: Long, title: String, scheduledAt: Long, repeatType: String, customRepeatConfig: String)
+    @Query("UPDATE reminders SET title = :title, scheduled_at = :scheduledAt, repeat_type = :repeatType, custom_repeat_config = :customRepeatConfig, snooze_duration = :snoozeDuration WHERE id = :id")
+    suspend fun update(id: Long, title: String, scheduledAt: Long, repeatType: String, customRepeatConfig: String, snoozeDuration: Int)
 
     @Query("UPDATE reminders SET scheduled_at = :scheduledAt WHERE id = :id")
     suspend fun updateScheduledAt(id: Long, scheduledAt: Long)

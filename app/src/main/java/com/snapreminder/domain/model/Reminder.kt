@@ -8,5 +8,6 @@ data class Reminder(
     val scheduledAt: LocalDateTime,
     val isCompleted: Boolean = false,
     val repeatType: RepeatType = RepeatType.NONE,
-    val customRepeatConfig: CustomRepeatConfig? = null
+    val customRepeatConfig: CustomRepeatConfig? = null,
+    val snoozeDuration: Int = 5
 )

@@ -11,13 +11,12 @@ class UpdateReminderUseCase @Inject constructor(
     private val alarmScheduler: AlarmScheduler
 ) {
     suspend operator fun invoke(reminder: Reminder): Result<Unit> = runCatching {
-        require(reminder.title.isNotBlank()) { "Title cannot be empty" }
         require(reminder.scheduledAt.isAfter(LocalDateTime.now())) {
             "Scheduled time must be in the future"
         }
 
         reminderRepository.update(reminder)
         alarmScheduler.cancel(reminder.id)
-        alarmScheduler.schedule(reminder.id, reminder.scheduledAt, reminder.title)
+        alarmScheduler.schedule(reminder.id, reminder.scheduledAt, reminder.title, reminder.snoozeDuration)
     }
 }

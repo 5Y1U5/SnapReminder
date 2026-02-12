@@ -22,7 +22,7 @@ class RescheduleRepeatingReminderUseCase @Inject constructor(
         val nextScheduledAt = calculateNextOccurrence(reminder.scheduledAt, reminder.repeatType)
 
         reminderRepository.updateScheduledAt(reminderId, nextScheduledAt)
-        alarmScheduler.schedule(reminderId, nextScheduledAt, reminder.title)
+        alarmScheduler.schedule(reminderId, nextScheduledAt, reminder.title, reminder.snoozeDuration)
     }
 
     private fun calculateNextOccurrence(current: LocalDateTime, repeatType: RepeatType): LocalDateTime {

@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.snapreminder.domain.model.CustomRepeatConfig
-import com.snapreminder.domain.model.QuickDate
 import com.snapreminder.domain.model.Reminder
 import com.snapreminder.domain.model.RepeatType
 import java.time.Instant
@@ -51,7 +51,7 @@ import java.util.Locale
 @Composable
 fun EditReminderDialog(
     reminder: Reminder,
-    onSave: (title: String, scheduledAt: LocalDateTime, repeatType: RepeatType, customRepeatConfig: CustomRepeatConfig?) -> Unit,
+    onSave: (title: String, scheduledAt: LocalDateTime, repeatType: RepeatType, customRepeatConfig: CustomRepeatConfig?, snoozeDuration: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     var title by remember { mutableStateOf(reminder.title) }
@@ -59,24 +59,12 @@ fun EditReminderDialog(
     var selectedTime by remember { mutableStateOf(reminder.scheduledAt.toLocalTime()) }
     var selectedRepeatType by remember { mutableStateOf(reminder.repeatType) }
     var customRepeatConfig by remember { mutableStateOf(reminder.customRepeatConfig) }
+    var snoozeDuration by remember { mutableIntStateOf(reminder.snoozeDuration) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showCustomRepeatDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = DateTimeFormatter.ofPattern("M月d日 (E)", Locale.JAPANESE)
     val today = LocalDate.now()
-
-    val quickDateOptions = listOf(
-        QuickDate.TODAY to "今日",
-        QuickDate.TOMORROW to "明日",
-        QuickDate.DAY_AFTER_TOMORROW to "明後日"
-    )
-
-    val currentQuickDate = when (selectedDate) {
-        today -> QuickDate.TODAY
-        today.plusDays(1) -> QuickDate.TOMORROW
-        today.plusDays(2) -> QuickDate.DAY_AFTER_TOMORROW
-        else -> QuickDate.CUSTOM
-    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -154,7 +142,8 @@ fun EditReminderDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("リマインダー内容") },
+                    label = { Text("リマインダー内容（任意）") },
+                    placeholder = { Text("リマインダー") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
@@ -172,39 +161,13 @@ fun EditReminderDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    quickDateOptions.forEach { (quickDate, label) ->
-                        val isSelected = currentQuickDate == quickDate
-                        OutlinedButton(
-                            onClick = { selectedDate = quickDate.toLocalDate() },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(label, fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (currentQuickDate == QuickDate.CUSTOM) {
-                            selectedDate.format(dateFormatter)
-                        } else {
-                            "日付を指定"
-                        },
+                        text = selectedDate.format(dateFormatter),
                         fontSize = 14.sp
                     )
                 }
@@ -225,6 +188,47 @@ fun EditReminderDialog(
                     selectedTime = selectedTime,
                     onTimeChange = { selectedTime = it }
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Snooze duration selection
+                Text(
+                    text = "スヌーズ時間",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    snoozeOptions.forEach { option ->
+                        val isSelected = option.minutes == snoozeDuration
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { snoozeDuration = option.minutes },
+                            label = {
+                                Text(
+                                    text = option.label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            border = null
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -305,9 +309,8 @@ fun EditReminderDialog(
                     Button(
                         onClick = {
                             val scheduledAt = LocalDateTime.of(selectedDate, selectedTime)
-                            onSave(title.trim(), scheduledAt, selectedRepeatType, customRepeatConfig)
+                            onSave(title.trim(), scheduledAt, selectedRepeatType, customRepeatConfig, snoozeDuration)
                         },
-                        enabled = title.isNotBlank(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary

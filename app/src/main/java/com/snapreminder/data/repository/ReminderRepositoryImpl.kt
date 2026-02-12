@@ -36,7 +36,8 @@ class ReminderRepositoryImpl @Inject constructor(
             title = reminder.title,
             scheduledAt = reminder.scheduledAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             repeatType = reminder.repeatType.name,
-            customRepeatConfig = reminder.customRepeatConfig?.toStorageString() ?: ""
+            customRepeatConfig = reminder.customRepeatConfig?.toStorageString() ?: "",
+            snoozeDuration = reminder.snoozeDuration
         )
     }
 
@@ -73,7 +74,8 @@ class ReminderRepositoryImpl @Inject constructor(
         },
         customRepeatConfig = if (customRepeatConfig.isNotBlank()) {
             CustomRepeatConfig.fromStorageString(customRepeatConfig)
-        } else null
+        } else null,
+        snoozeDuration = snoozeDuration
     )
 
     private fun Reminder.toEntity() = ReminderEntity(
@@ -82,6 +84,7 @@ class ReminderRepositoryImpl @Inject constructor(
         scheduledAt = scheduledAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
         isCompleted = isCompleted,
         repeatType = repeatType.name,
-        customRepeatConfig = customRepeatConfig?.toStorageString() ?: ""
+        customRepeatConfig = customRepeatConfig?.toStorageString() ?: "",
+        snoozeDuration = snoozeDuration
     )
 }

@@ -6,20 +6,27 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -41,23 +48,22 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.snapreminder.R
-import com.snapreminder.domain.model.RepeatType
 import com.snapreminder.presentation.components.CustomRepeatDialog
 import com.snapreminder.presentation.components.EditReminderDialog
-import com.snapreminder.presentation.components.QuickDateTabs
-import com.snapreminder.presentation.components.ReminderInputField
+import com.snapreminder.presentation.components.HorizontalDatePicker
+import com.snapreminder.presentation.components.MemoInput
 import com.snapreminder.presentation.components.ReminderItem
-import com.snapreminder.presentation.components.RepeatTypeSelector
-import com.snapreminder.presentation.components.TimePickerWheel
+import com.snapreminder.presentation.components.ScheduleSummary
+import com.snapreminder.presentation.components.SettingsSection
+import com.snapreminder.presentation.components.WheelTimePicker
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
+    onNavigateToSettings: () -> Unit = {},
     viewModel: MainViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -89,8 +95,8 @@ fun MainScreen(
     uiState.editingReminder?.let { reminder ->
         EditReminderDialog(
             reminder = reminder,
-            onSave = { title, scheduledAt, repeatType, customRepeatConfig ->
-                viewModel.onAction(MainAction.SaveEditReminder(title, scheduledAt, repeatType, customRepeatConfig))
+            onSave = { title, scheduledAt, repeatType, customRepeatConfig, snoozeDuration ->
+                viewModel.onAction(MainAction.SaveEditReminder(title, scheduledAt, repeatType, customRepeatConfig, snoozeDuration))
             },
             onDismiss = { viewModel.onAction(MainAction.CloseEditDialog) }
         )
@@ -110,7 +116,7 @@ fun MainScreen(
     // Date picker dialog
     if (uiState.showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (uiState.customDate ?: LocalDate.now().plusDays(3))
+            initialSelectedDateMillis = uiState.selectedDate
                 .atStartOfDay(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()
@@ -125,7 +131,7 @@ fun MainScreen(
                             val date = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneId.systemDefault())
                                 .toLocalDate()
-                            viewModel.onAction(MainAction.SelectCustomDate(date))
+                            viewModel.onAction(MainAction.SelectDate(date))
                         }
                     }
                 ) {
@@ -153,101 +159,94 @@ fun MainScreen(
         ) {
             // Header
             item {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 24.dp, bottom = 8.dp)
+                        .padding(top = 16.dp, bottom = 4.dp, start = 20.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        fontSize = 28.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                    IconButton(
+                        onClick = onNavigateToSettings,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "設定",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
+            item { Spacer(modifier = Modifier.height(8.dp)) }
 
-            // Date tabs
+            // Horizontal date picker
             item {
-                QuickDateTabs(
+                HorizontalDatePicker(
                     selectedDate = uiState.selectedDate,
-                    onDateSelected = { viewModel.onAction(MainAction.SelectDate(it)) }
-                )
-            }
-
-            // Show selected custom date if applicable
-            item {
-                uiState.customDate?.let { date ->
-                    val dateFormatter = DateTimeFormatter.ofPattern("M月d日 (E)", Locale.JAPANESE)
-                    Text(
-                        text = "選択日: ${date.format(dateFormatter)}",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(20.dp)) }
-
-            // Time picker
-            item {
-                TimePickerWheel(
-                    selectedTime = uiState.selectedTime,
-                    onTimeChange = { viewModel.onAction(MainAction.SelectTime(it)) }
-                )
-            }
-
-            item { Spacer(modifier = Modifier.height(20.dp)) }
-
-            // Input field
-            item {
-                ReminderInputField(
-                    value = uiState.reminderText,
-                    onValueChange = { viewModel.onAction(MainAction.UpdateText(it)) },
-                    suggestions = uiState.suggestions,
-                    onSuggestionSelected = { viewModel.onAction(MainAction.SelectSuggestion(it)) }
+                    onDateSelected = { viewModel.onAction(MainAction.SelectDate(it)) },
+                    onCalendarClick = { viewModel.onAction(MainAction.ShowDatePicker) }
                 )
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
 
-            // Repeat type selector
+            // Wheel time picker
             item {
-                RepeatTypeSelector(
+                WheelTimePicker(
+                    selectedTime = uiState.selectedTime,
+                    onTimeChange = { viewModel.onAction(MainAction.SelectTime(it)) }
+                )
+            }
+
+            item { Spacer(modifier = Modifier.height(12.dp)) }
+
+            // Settings section (snooze + repeat) - compact chips
+            item {
+                SettingsSection(
+                    selectedSnoozeDuration = uiState.snoozeDuration,
+                    onSnoozeDurationSelected = { viewModel.onAction(MainAction.SelectSnoozeDuration(it)) },
                     selectedRepeatType = uiState.repeatType,
                     customRepeatConfig = uiState.customRepeatConfig,
                     onRepeatTypeSelected = { viewModel.onAction(MainAction.SelectRepeatType(it)) }
                 )
             }
 
-            // Show custom repeat config preview
-            uiState.customRepeatConfig?.let { config ->
-                if (uiState.repeatType == RepeatType.CUSTOM) {
-                    item {
-                        Text(
-                            text = config.toDisplayString(),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                        )
-                    }
-                }
+            item { Spacer(modifier = Modifier.height(12.dp)) }
+
+            // Memo input (optional)
+            item {
+                MemoInput(
+                    value = uiState.reminderText,
+                    onValueChange = { viewModel.onAction(MainAction.UpdateText(it)) }
+                )
             }
 
-            item { Spacer(modifier = Modifier.height(20.dp)) }
+            item { Spacer(modifier = Modifier.height(12.dp)) }
+
+            // Schedule summary
+            item {
+                ScheduleSummary(
+                    selectedDate = uiState.selectedDate,
+                    selectedTime = uiState.selectedTime
+                )
+            }
+
+            item { Spacer(modifier = Modifier.height(12.dp)) }
 
             // Create button
             item {
                 Button(
                     onClick = { viewModel.onAction(MainAction.CreateReminder) },
-                    enabled = !uiState.isLoading && uiState.reminderText.isNotBlank(),
+                    enabled = !uiState.isLoading,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -259,14 +258,14 @@ fun MainScreen(
                         .padding(horizontal = 16.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.create_reminder),
+                        text = "セットする",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            item { Spacer(modifier = Modifier.height(20.dp)) }
 
             // Reminder list header
             if (uiState.reminders.isNotEmpty()) {

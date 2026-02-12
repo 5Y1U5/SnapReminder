@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -17,10 +18,15 @@ class AlarmScheduler @Inject constructor(
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
-    fun schedule(reminderId: Long, triggerAt: LocalDateTime, title: String) {
+    companion object {
+        private const val TAG = "AlarmScheduler"
+    }
+
+    fun schedule(reminderId: Long, triggerAt: LocalDateTime, title: String, snoozeDuration: Int = 5) {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             putExtra(AlarmReceiver.EXTRA_REMINDER_ID, reminderId)
             putExtra(AlarmReceiver.EXTRA_REMINDER_TITLE, title)
+            putExtra(AlarmReceiver.EXTRA_SNOOZE_DURATION, snoozeDuration)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -35,17 +41,47 @@ class AlarmScheduler @Inject constructor(
             .toInstant()
             .toEpochMilli()
 
+        Log.d(TAG, "Scheduling alarm for reminder $reminderId at $triggerAt (${triggerAtMillis}ms)")
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (alarmManager.canScheduleExactAlarms()) {
                 scheduleExact(triggerAtMillis, pendingIntent)
+                Log.d(TAG, "Scheduled exact alarm")
+            } else {
+                // Fallback: use inexact alarm (may be delayed by up to a few minutes)
+                scheduleInexact(triggerAtMillis, pendingIntent)
+                Log.w(TAG, "Exact alarm permission not granted, using inexact alarm")
             }
         } else {
             scheduleExact(triggerAtMillis, pendingIntent)
+            Log.d(TAG, "Scheduled exact alarm (pre-S)")
         }
     }
 
     private fun scheduleExact(triggerAtMillis: Long, pendingIntent: PendingIntent) {
-        alarmManager.setExactAndAllowWhileIdle(
+        try {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, pendingIntent),
+                pendingIntent
+            )
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Failed to set alarm clock, falling back to setExactAndAllowWhileIdle", e)
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+            } catch (e2: SecurityException) {
+                Log.e(TAG, "Failed to set exact alarm, falling back to inexact", e2)
+                scheduleInexact(triggerAtMillis, pendingIntent)
+            }
+        }
+    }
+
+    private fun scheduleInexact(triggerAtMillis: Long, pendingIntent: PendingIntent) {
+        // Use setAndAllowWhileIdle as fallback - less precise but works without permission
+        alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             triggerAtMillis,
             pendingIntent
@@ -60,6 +96,21 @@ class AlarmScheduler @Inject constructor(
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
-        pendingIntent?.let { alarmManager.cancel(it) }
+        pendingIntent?.let {
+            alarmManager.cancel(it)
+            Log.d(TAG, "Cancelled alarm for reminder $reminderId")
+        }
+    }
+
+    /**
+     * Check if exact alarms can be scheduled.
+     * Returns true on Android < S, or if permission is granted on S+.
+     */
+    fun canScheduleExactAlarms(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
     }
 }
